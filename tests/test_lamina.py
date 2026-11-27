@@ -31,6 +31,18 @@ CASOS = {
                    "--entrada", "Y(s)"],
     "bloques": ["bloques", "--b", "1 0 -1", "--a", "1 -0.5 0.25"],
     "fir": ["bloques", "--b", "0.25 0.5 0.25"],
+    "bode-rectas": ["bode", "--num", "1 0 0", "--den", "1 2 2 1", "--pendientes", "--cota", "1,-3:−3"],
+    "asintotas": ["asintotas", "0.01:-80 1:0 100:-40", "--suave", "--cota", "0.1,-40:-40",
+                  "--cota", "1,0:-6@55,-12", "--y", "-85:5"],
+    "asintotas-pend": ["asintotas", "0.1:0 1:0 10:-40", "--pendientes"],
+    "cuadripolo-ig": ["cuadripolo", "--fuente", "Ig, Rg", "--carga", "abierto", "--v2"],
+    "cuadripolo-s": ["cuadripolo", "--fuente", "Vg, R01=150", "--carga", "R02=50", "--caja", "N",
+                     "--v1", "--v2", "--i1", "--i2", "--z1", "Z_1"],
+    "cuadripolo-corto": ["cuadripolo", "--fuente", "Ig", "--carga", "corto", "--i2"],
+    "lattice": ["lattice", "--nodos"],
+    "lattice-lc": ["lattice", "--za", "L=1", "--zb", "C=2"],
+    "muestras": ["muestras", "--b", "1 0 0 0 -1", "--a", "1 -1", "--valores", "--n", "8"],
+    "muestras-h": ["muestras", "--h", "1 -2 1", "--centro", "1", "--desde", "-1"],
 }
 
 
@@ -150,3 +162,53 @@ def test_completar_redibuja_lo_que_falta(tmp_path, capsys):
     capsys.readouterr()
     assert cli.main(["completar", str(nota)]) == 0
     assert capsys.readouterr().out == ""  # nothing left to draw
+
+
+def test_asintotas_de_butterworth_pasaaltos_con_dos_ceros():
+    """s²/B3: +40 dB/dec under ω = 1 and −20 above, 0 dB at the corner."""
+    from lamina.graficos import asintotas_de
+    b, a = np.array([1.0, 0, 0]), np.array([1.0, 2, 2, 1])
+    v = asintotas_de(b, a, np.array([0.01, 0.1, 1, 10, 100]))
+    assert v == pytest.approx([-80, -40, 0, -20, -40])
+
+
+def test_asintotas_de_par_complejo_cuenta_doble():
+    """1/(s²+0,2s+4): flat at −12 dB up to ω = 2, then −40 dB/dec."""
+    from lamina.graficos import asintotas_de
+    v = asintotas_de(np.array([1.0]), np.array([1.0, 0.2, 4]), np.array([0.1, 2, 20]))
+    assert v[0] == pytest.approx(-20 * np.log10(4)) and v[1] == pytest.approx(v[0])
+    assert v[2] - v[1] == pytest.approx(-40)
+
+
+def test_leer_quiebres_rechaza_omega_no_creciente():
+    from lamina.graficos import leer_quiebres
+    xs, ys = leer_quiebres("0,01:-80 1:0 100:-40")
+    assert list(xs) == [0.01, 1, 100] and list(ys) == [-80, 0, -40]
+    with pytest.raises(ValueError):
+        leer_quiebres("1:0 0.1:-20")
+
+
+def test_impulso_del_fir_recursivo_de_media_movil():
+    from lamina.graficos import impulso
+    h = impulso(np.array([1.0, 0, 0, 0, -1]), np.array([1.0, -1]), 8)
+    assert list(h) == [1, 1, 1, 1, 0, 0, 0, 0]
+
+
+def test_cota_se_lee():
+    from lamina.graficos import _cota
+    assert _cota("1,0:-6@55,-12") == (1.0, 0.0, "−6", (55.0, -12.0))
+    assert _cota("0.1,-40:Z_1") == (0.1, -40.0, "Z_1", None)
+
+
+def test_recorte_grilla_y_caja(tmp_path, capsys):
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (600, 800), "white")
+    ImageDraw.Draw(im).rectangle((150, 200, 300, 260), fill="black")
+    pdf = tmp_path / "examen.pdf"
+    im.save(pdf)
+    assert cli.main(["recorte", str(pdf), "--grilla", "--dpi", "72", "-o", str(tmp_path / "g.png")]) == 0
+    assert Path(capsys.readouterr().out.strip()).read_bytes().startswith(PNG)
+    assert cli.main(["recorte", str(pdf), "--caja", "0,0,1,0.5", "--dpi", "72", "-o", str(tmp_path / "c.png")]) == 0
+    out = Image.open(capsys.readouterr().out.strip())
+    # only the black box and its margin remain
+    assert out.width < 300 and out.height < 200

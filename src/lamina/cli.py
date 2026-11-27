@@ -27,6 +27,11 @@ def _comunes(p: argparse.ArgumentParser) -> None:
     p.add_argument("--pizarron", metavar="NOTA.md", help="sumar el dibujo a esta nota")
 
 
+def _cota(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--cota", action="append", metavar="X,Y:TEXTO[@DX,DY]",
+                   help="flecha con rótulo apuntando a (x, y), p. ej. '1,0:−6' (se repite)")
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="lamina", description="Dibujos para el chat de estudio.")
     sub = ap.add_subparsers(dest="tipo", required=True)
@@ -60,6 +65,21 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--atenuacion", action="store_true", help="graficar A = −20 log|H|")
     p.add_argument("--marcar", type=float, help="nivel a marcar con sus cruces, p. ej. -3")
     p.add_argument("--plantilla", help="'wp=1 Ap=3 ws=2 As=40' (tipo=pa para pasa altos)")
+    p.add_argument("--y", help="rango vertical, p. ej. -60:5")
+    p.add_argument("--asintotas", action="store_true", help="sumar el Bode asintótico (rectas, punteado)")
+    p.add_argument("--pendientes", action="store_true", help="escribir la pendiente de cada tramo (implica --asintotas)")
+    _cota(p)
+    _comunes(p)
+
+    p = sub.add_parser("asintotas", help="módulo desde sus quiebres, sin H(s): '0.01:-80 1:0 100:-40'")
+    p.add_argument("puntos", help="ω:dB de cada quiebre, de izquierda a derecha")
+    p.add_argument("--suave", type=float, nargs="?", const=0.12, help="redondear las esquinas (ancho en décadas)")
+    p.add_argument("--rectas", action="store_true", help="con --suave, dejar también las rectas punteadas")
+    p.add_argument("--pendientes", action="store_true", help="escribir la pendiente de cada tramo")
+    p.add_argument("--y", help="rango vertical, p. ej. -85:5")
+    p.add_argument("--xlabel", help="por defecto ω [rad/s]")
+    p.add_argument("--ylabel", help="por defecto |T| [dB]")
+    _cota(p)
     _comunes(p)
 
     p = sub.add_parser("curva", help="y = f(x), una o varias")
@@ -68,6 +88,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--y", help="rango vertical")
     p.add_argument("--logx", action="store_true")
     p.add_argument("--xlabel", default="x")
+    _cota(p)
     _comunes(p)
 
     p = sub.add_parser("escalera", help="red en escalera: 'Rg=1 | L1=1 | C2=2 | tanque(L3=1,C3=1) | RL=1'")
@@ -81,6 +102,46 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--b", required=True, help="b0 b1 ... (numerador en z^-k)")
     p.add_argument("--a", help="1 a1 a2 ... (denominador en z^-k); sin --a es FIR")
     _comunes(p)
+
+    p = sub.add_parser("cuadripolo", help="cuadripolo en caja con su fuente y su carga")
+    p.add_argument("--fuente", default="Vg, Rg", help="'Ig', 'Ig, Rg=1' (R en paralelo), 'Vg', 'Vg, R01=50' (R en serie) o 'no'")
+    p.add_argument("--carga", default="abierto", help="'RL=1', 'R02=50', 'abierto' o 'corto'")
+    p.add_argument("--caja", default="LC", help="texto de la caja (admite LaTeX)")
+    p.add_argument("--v1", nargs="?", const="V_1", help="marcar la tensión del puerto 1")
+    p.add_argument("--v2", nargs="?", const="V_2", help="marcar la tensión del puerto 2")
+    p.add_argument("--i1", nargs="?", const="I_1", help="flecha de corriente entrando al puerto 1")
+    p.add_argument("--i2", nargs="?", const="I_2", help="flecha de corriente entrando al puerto 2")
+    p.add_argument("--z1", help="flecha de impedancia vista desde el puerto 1, p. ej. 'Z_1'")
+    p.add_argument("--z2", help="flecha de impedancia vista desde el puerto 2")
+    _comunes(p)
+
+    p = sub.add_parser("lattice", help="red lattice simétrica (Bartlett): Za en los brazos, Zb cruzadas")
+    p.add_argument("--za", default="Z_a", help="'Z_a' (caja) o un elemento: 'L=1', 'C2', 'R=50'")
+    p.add_argument("--zb", default="Z_b")
+    p.add_argument("--nodos", action="store_true", help="rotular 1, 1', 2, 2'")
+    _comunes(p)
+
+    p = sub.add_parser("muestras", help="secuencia en palitos: h[n] dada o la respuesta al impulso de b/a")
+    p.add_argument("--h", help="valores, p. ej. '1 2 3 2 1'")
+    p.add_argument("--b", help="b0 b1 ... (en z^-k)")
+    p.add_argument("--a", help="1 a1 ... (en z^-k)")
+    p.add_argument("--n", type=int, help="cuántas muestras (por defecto, las que importan)")
+    p.add_argument("--desde", type=int, help="índice de la primera muestra (por defecto 0)")
+    p.add_argument("--centro", type=float, help="línea punteada en n, p. ej. el centro de simetría")
+    p.add_argument("--valores", action="store_true", help="escribir el valor de cada muestra")
+    p.add_argument("--nombre", default="h", help="nombre de la secuencia (h, x, y)")
+    _comunes(p)
+
+    p = sub.add_parser("recorte", help="recortar un enunciado de un PDF o una foto (PNG, no dibuja)")
+    p.add_argument("archivo")
+    p.add_argument("--pagina", type=int, default=1)
+    p.add_argument("--grilla", action="store_true", help="la página con una grilla al 10 %%, para elegir la caja")
+    p.add_argument("--caja", help="x0,y0,x1,y1 en fracciones de la página, p. ej. 0.15,0.2,0.9,0.47")
+    p.add_argument("--tapar", action="append", help="x0,y0,x1,y1 (fracciones del recorte) a tapar en blanco: notas, puntajes")
+    p.add_argument("--limpiar", action="store_true", help="foto de papel: fondo blanco y tinta negra")
+    p.add_argument("--sin-recortar", action="store_true", help="no recortar el borde blanco")
+    p.add_argument("--dpi", type=int, default=200)
+    p.add_argument("-o", "--salida", help="ruta del PNG")
 
     p = sub.add_parser("completar", help="dibujar los SVG que le faltan a notas del pizarrón")
     p.add_argument("rutas", nargs="+", help="notas o carpetas")
@@ -99,6 +160,18 @@ def _dibujar(args: argparse.Namespace) -> list[Pieza]:
     if args.tipo == "bode":
         from .graficos import bode
         return [bode(args, tema)]
+    if args.tipo == "asintotas":
+        from .graficos import asintotas
+        return [asintotas(args, tema)]
+    if args.tipo == "muestras":
+        from .graficos import muestras
+        return [muestras(args, tema)]
+    if args.tipo == "cuadripolo":
+        from .circuitos import cuadripolo
+        return [cuadripolo(args, tema)]
+    if args.tipo == "lattice":
+        from .circuitos import lattice
+        return [lattice(args, tema)]
     if args.tipo == "curva":
         from .graficos import curva
         return [curva(args, tema)]
@@ -126,7 +199,7 @@ def _formula_a_hoja(args: argparse.Namespace) -> str:
 
 
 def _subparser_args(argv: list[str], claro: bool) -> argparse.Namespace:
-    a = parser().parse_args(argv)
+    a = parser().parse_args(_rangos_negativos(argv))
     a.claro = claro
     return a
 
@@ -157,7 +230,7 @@ def _agregar_al_pizarron(nota: Path, markdown: str) -> None:
     nota.write_text(actual + sep + markdown, encoding="utf-8")
 
 
-_CON_NUMEROS = ("--x", "--y", "--w", "--polos", "--ceros", "--num", "--den", "--b", "--a")
+_CON_NUMEROS = ("--x", "--y", "--w", "--polos", "--ceros", "--num", "--den", "--b", "--a", "--h", "--cota")
 
 
 def _rangos_negativos(argv: list[str]) -> list[str]:
@@ -220,6 +293,10 @@ def _svg_al_lado(nota: Path, svg: str, cmd: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     argv = _rangos_negativos(sys.argv[1:] if argv is None else argv)
     args = parser().parse_args(argv)
+    if args.tipo == "recorte":
+        from .recorte import recorte
+        print(recorte(args))
+        return 0
     if args.tipo == "completar":
         for f in completar(args.rutas):
             print(f)

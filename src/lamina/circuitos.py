@@ -286,3 +286,163 @@ def bloques(args: argparse.Namespace, tema: Tema) -> Pieza:
     d.add(elm.Arrow().at(der[min(der)].E).to((xr + 1.6, -min(der) * fila)).label(r"$y[n]$", loc="right"))
     fig = d.draw(show=False).fig
     return figura_svg(fig)
+
+
+# ---------- two-port with its source and load ----------
+
+def _nombre_tex(nombre: str) -> str:
+    """'Ig' -> '$I_{g}$', 'R01=50' -> '$R_{01}=50$', 'Z_1' stays math."""
+    nombre = nombre.strip()
+    if "_" in nombre or "\\" in nombre:
+        return f"${nombre}$"
+    n, _, v = nombre.partition("=")
+    return _etiqueta(n.strip(), v.strip() or None)
+
+
+def _fuente(texto: str) -> tuple[str, str, str | None]:
+    """'Ig, Rg=1' -> ('I', '$I_{g}$', '$R_{g}=1$'); 'Vg' -> ('V', '$V_{g}$', None)."""
+    partes = [p.strip() for p in texto.split(",") if p.strip()]
+    if not partes or partes[0][0].upper() not in "IV":
+        raise ValueError("--fuente: 'Ig', 'Ig, Rg=1', 'Vg' o 'Vg, Rg=1'")
+    r = _nombre_tex(partes[1]) if len(partes) > 1 else None
+    return partes[0][0].upper(), _nombre_tex(partes[0]), r
+
+
+def _flecha(d: schemdraw.Drawing, x: float, y: float, hacia: int, etiqueta: str, arriba: bool = True) -> None:
+    """A short current arrow on a wire, pointing right (+1) or left (-1)."""
+    d.add(elm.Arrow(headwidth=0.28, headlength=0.32, lw=1.6).at((x - 0.35 * hacia, y))
+          .to((x + 0.35 * hacia, y)).label(etiqueta, loc="top" if arriba else "bottom", ofst=0.12))
+
+
+def _tension(d: schemdraw.Drawing, x: float, etiqueta: str) -> None:
+    d.add(elm.Label().at((x, -0.45)).label("$+$"))
+    d.add(elm.Label().at((x, -H / 2)).label(etiqueta))
+    d.add(elm.Label().at((x, -H + 0.45)).label("$-$"))
+
+
+def cuadripolo(args: argparse.Namespace, tema: Tema) -> Pieza:
+    """A boxed two-port with what feeds it and what loads it, as exam figures draw it."""
+    plt.rcParams.update(matplotlib_rc(tema))
+    schemdraw.config(color=tema.tinta, lw=1.8, fontsize=15, font="serif", bgcolor="none")
+    d = schemdraw.Drawing(show=False)
+    v1 = f"${args.v1}$" if args.v1 else None
+    v2 = f"${args.v2}$" if args.v2 else None
+    # port 1: the source
+    if args.fuente and args.fuente.lower() not in ("no", "ninguna"):
+        tipo, et, r = _fuente(args.fuente)
+        fuente = elm.SourceI if tipo == "I" else elm.SourceV
+        d.add(fuente().at((0, -H)).up().length(H).label(et, loc="bottom", ofst=0.3))
+        if tipo == "I" and r:
+            d.add(elm.Line().at((0, 0)).right().length(2.2))
+            d.add(elm.Resistor().at((2.2, 0)).down().length(H).label(r, loc="bottom", ofst=0.25))
+            d.add(elm.Line().at((0, -H)).right().length(2.2))
+            x = 2.2 + 0.9 + _ancho_etiqueta(r)
+            d.add(elm.Dot().at((2.2, 0)))
+            d.add(elm.Dot().at((2.2, -H)))
+            d.add(elm.Line().at((2.2, 0)).right().length(x - 2.2))
+            d.add(elm.Line().at((2.2, -H)).right().length(x - 2.2))
+        elif r:
+            d.add(elm.Resistor().at((0, 0)).right().length(U).label(r, loc="top"))
+            x = U + 0.6
+            d.add(elm.Line().at((U, 0)).right().length(0.6))
+            d.add(elm.Line().at((0, -H)).right().length(x))
+        else:
+            x = 1.8
+            d.add(elm.Line().at((0, 0)).right().length(x))
+            d.add(elm.Line().at((0, -H)).right().length(x))
+    else:
+        x = 0.0
+    xp1 = x
+    d.add(elm.Dot(open=True).at((xp1, 0)))
+    d.add(elm.Dot(open=True).at((xp1, -H)))
+    hueco1 = 1.9 if (v1 or args.i1 or args.z1) else 0.9
+    xb0 = xp1 + hueco1
+    xb1 = xb0 + max(3.4, 0.5 * len(args.caja) + 1.6)
+    if v1:
+        _tension(d, xp1 + 0.55, v1)
+    if args.z1:
+        yz = -H - 0.8 if v1 else -H / 2
+        d.add(elm.Arrow().at((xp1 + 0.1, yz)).right().length(1.5).label(f"${args.z1}$", loc="bottom", ofst=0.1))
+    d.add(elm.Line().at((xp1, 0)).right().length(hueco1))
+    d.add(elm.Line().at((xp1, -H)).right().length(hueco1))
+    if args.i1:
+        _flecha(d, xp1 + hueco1 / 2 + (0.15 if v1 else 0), 0, +1, f"${args.i1}$")
+    # the box
+    y0, y1 = -H - 0.5, 0.5
+    for a, b in (((xb0, y0), (xb1, y0)), ((xb1, y0), (xb1, y1)), ((xb1, y1), (xb0, y1)), ((xb0, y1), (xb0, y0))):
+        d.add(elm.Line().at(a).to(b))
+    caja_tex = args.caja if "$" in args.caja else (f"${args.caja}$" if "\\" in args.caja or "_" in args.caja
+                                                   else args.caja)
+    d.add(elm.Label().at(((xb0 + xb1) / 2, -H / 2)).label(caja_tex, fontsize=22))
+    # port 2: the load
+    hueco2 = 1.9 if (args.i2 or args.z2 or (v2 and args.carga.lower() not in ("abierto", "corto"))) else 0.9
+    xp2 = xb1 + hueco2
+    d.add(elm.Line().at((xb1, 0)).right().length(hueco2))
+    d.add(elm.Line().at((xb1, -H)).right().length(hueco2))
+    d.add(elm.Dot(open=True).at((xp2, 0)))
+    d.add(elm.Dot(open=True).at((xp2, -H)))
+    if args.i2:
+        _flecha(d, xb1 + hueco2 / 2, 0, -1, f"${args.i2}$")
+    if args.z2:
+        d.add(elm.Arrow().at((xp2 - 0.1, -H - 0.8)).left().length(1.5).label(f"${args.z2}$", loc="bottom", ofst=0.1))
+    carga = args.carga.strip()
+    if carga.lower() == "abierto":
+        if v2:
+            _tension(d, xp2 + 0.55, v2)
+    elif carga.lower() == "corto":
+        d.add(elm.Line().at((xp2, 0)).right().length(1.2))
+        d.add(elm.Line().at((xp2 + 1.2, 0)).down().length(H))
+        d.add(elm.Line().at((xp2 + 1.2, -H)).left().length(1.2))
+    else:
+        xr = xp2 + (1.8 if v2 else 1.2)
+        d.add(elm.Line().at((xp2, 0)).right().length(xr - xp2))
+        d.add(elm.Line().at((xp2, -H)).right().length(xr - xp2))
+        d.add(elm.Resistor().at((xr, 0)).down().length(H).label(_nombre_tex(carga), loc="bottom", ofst=0.25))
+        if v2:
+            _tension(d, xp2 + 0.75, v2)
+    fig = d.draw(show=False).fig
+    return figura_svg(fig)
+
+
+# ---------- symmetric lattice (Bartlett) ----------
+
+def _impedancia(token: str):
+    """'Za' -> a generic box; 'L=1', 'C2', 'R' -> that element. Returns (element class, label)."""
+    token = token.strip()
+    if token[:1].upper() in "LCR" and re.fullmatch(r"[LCRlcr]\w*(=.*)?", token):
+        tipo, et = _simple(token)
+        return _elemento(tipo), et
+    return elm.RBox, _nombre_tex(token)
+
+
+def lattice(args: argparse.Namespace, tema: Tema) -> Pieza:
+    """Za on the two horizontal arms, Zb on the two diagonals (crossing without a junction)."""
+    plt.rcParams.update(matplotlib_rc(tema))
+    schemdraw.config(color=tema.tinta, lw=1.8, fontsize=15, font="serif", bgcolor="none")
+    d = schemdraw.Drawing(show=False)
+    ea, la = _impedancia(args.za)
+    eb, lb = _impedancia(args.zb)
+    L, x0 = 5.0, 1.0
+    for y in (0, -H):
+        d.add(elm.Dot(open=True).at((0, y)))
+        d.add(elm.Line().at((0, y)).right().length(x0))
+        d.add(elm.Dot().at((x0, y)))
+        d.add(ea().at((x0, y)).right().length(L).label(la, loc="top" if y == 0 else "bottom"))
+        d.add(elm.Dot().at((x0 + L, y)))
+        d.add(elm.Line().at((x0 + L, y)).right().length(x0))
+        d.add(elm.Dot(open=True).at((x0 + 2 * x0 + L - x0, y)))
+
+    def diagonal(a, b, desde, hasta, etiqueta, lado):
+        pa = (a[0] + (b[0] - a[0]) * desde, a[1] + (b[1] - a[1]) * desde)
+        pb = (a[0] + (b[0] - a[0]) * hasta, a[1] + (b[1] - a[1]) * hasta)
+        d.add(elm.Line().at(a).to(pa))
+        d.add(eb().at(pa).to(pb).label(etiqueta, loc=lado, ofst=0.15))
+        d.add(elm.Line().at(pb).to(b))
+
+    diagonal((x0, 0), (x0 + L, -H), 0.08, 0.42, lb, "bottom")
+    diagonal((x0, -H), (x0 + L, 0), 0.58, 0.92, lb, "top")
+    if args.nodos:
+        for (xx, yy), n in (((0, 0), "1"), ((0, -H), "1'"), ((2 * x0 + L, 0), "2"), ((2 * x0 + L, -H), "2'")):
+            d.add(elm.Label().at((xx + (-0.35 if xx == 0 else 0.35), yy)).label(f"${n}$"))
+    fig = d.draw(show=False).fig
+    return figura_svg(fig)

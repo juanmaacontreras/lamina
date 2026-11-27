@@ -4,7 +4,9 @@ Turns a short description into a study drawing (PNG for the chat, SVG for the va
 ecosystem's Nord look. Part of the ecosystem: https://claude.ai/artifact/PHQmVerxfbkkCipzxGaF2d
 
 **Does:** formulas with ✔/✘ and boxes, pole-zero maps, Bode with templates, ladders, block
-diagrams, y = f(x), whole sheets (`hoja`), and appends them to a pizarrón note.
+diagrams, y = f(x), magnitudes from break points (`asintotas`), boxed two-ports with source and
+load, lattices, h[n] stems, statement crops from scanned PDFs (`recorte`), whole sheets (`hoja`),
+and appends them to a pizarrón note.
 **Does not:** solve or check math (sympy does), decide what to show (`/clase` does), show
 anything by itself (Claude sends the PNG), touch notes other than the one given with
 `--pizarron`, or use any paid API or TeX.

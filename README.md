@@ -30,6 +30,12 @@ next to it). Decimals take a dot; labels come out with a comma.
 | `curva` | `lamina curva 'T_3=cos(3*arccos(x))' 'T_4=cos(4*arccos(x))' --x -1:1` (numpy names) |
 | `escalera` | `lamina escalera 'Rg=1 \| L1=1 \| C2=2 \| tanque(L3=1,C3=1/2) \| RL=1'` |
 | `bloques` | `lamina bloques --b '1 0 -1' --a '1 -0.5 0.25'` (direct form II; without `--a`, FIR) |
+| `bode` (extras) | `--asintotas` (straight-line Bode, dashed) · `--pendientes` (writes each segment's dB/dec) · `--y -60:5` · `--cota '1,-3:−3'` |
+| `asintotas` | `lamina asintotas '0.01:-80 1:0 100:-40' --suave --cota '1,0:-6@55,-12'`: a magnitude from its break points, no H(s), as an exam prints it. `--suave` rounds the corners (the peak sits a few dB under its corner, like a real response), `--rectas` keeps the lines, `--pendientes` labels them |
+| `cuadripolo` | `lamina cuadripolo --fuente 'Ig, Rg' --carga abierto --v2` · `--fuente 'Vg, R01=150' --carga 'R02=50' --caja N --v1 --v2 --i1 --i2 --z1 Z_1`: a boxed two-port with its source (`Ig` with R in parallel, `Vg` with R in series) and its load (`RL=1`, `abierto`, `corto`) |
+| `lattice` | `lamina lattice --za 'L=1' --zb 'C=2' --nodos` (symmetric Bartlett lattice; a bare name like `Z_a` draws a box) |
+| `muestras` | `lamina muestras --b '1 0 0 0 -1' --a '1 -1' --valores` (h[n] of b/a) · `--h '1 -2 1' --centro 1 --desde -1` |
+| `recorte` | `lamina recorte examen.pdf --pagina 1 --grilla` (the page with a 10 % grid, to pick the box) then `--caja 0.165,0.205,0.9,0.47 [--limpiar] [--tapar x0,y0,x1,y1]`: cuts a statement out of a scanned PDF or a photo, trims the white border, whitens photographed paper, covers grades. Raster PNG only (it is a copy, not a drawing) |
 | `hoja` | a whole sheet from a file or stdin, below |
 | `completar` | `lamina completar "$VAULT/UTN"`: draws the SVGs a note names but lacks (notes written from a cloud session carry only the commands; an SVG's name depends only on its command) |
 
@@ -38,6 +44,23 @@ next to it). Decimals take a dot; labels come out with a comma.
 `'C=2 | p:L=2/9 | p:tanque(L1=2/15,C1=15/8)' --empieza p`). `L C R` with an optional
 `=value`; `tanque(a,b)` is a parallel pair, `serie(a,b)` a series pair; `Rg=` at the start
 draws the generator, `RL=` at the end the load. `--entrada 'Z(s)'` adds the input arrow.
+
+Every plot (`bode`, `asintotas`, `curva`) takes `--cota 'X,Y:TEXT[@DX,DY]'` (repeatable): an
+arrow pointing at (x, y) with its label, offset in points (default up-left).
+
+**Exam statement, redrawn.** A sheet with the statement's text and its figures side by side:
+
+```bash
+lamina hoja <<'EOF'
+# Final TC2 · 30/07/2025 · Ejercicio 1
+Sintetice la transimpedancia $Z(s)=\frac{V_2}{I_g}=k\,\frac{P(s)}{Q(s)}$ de forma tal que…
+@asintotas '0.01:-80 1:0 100:-40' --suave --cota '0.1,-40:-40' --cota '1,0:-6@55,-12' --y -85:5 & @cuadripolo --fuente 'Ig, Rg' --v2
+**a.** (2 puntos) Realizar la síntesis gráfica…
+EOF
+```
+
+Draw only what the statement shows: a slope label or a dashed asymptote the exam does not print
+is a hint.
 
 **Sheet.** The pizarrón note's Markdown plus `@` lines, so one text gives the chat image and the
 note. Blocks: `# título`, `## sección`, `$$ … $$ ✔` (one line), paragraphs with `$x$`,

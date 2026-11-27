@@ -154,6 +154,11 @@ def bode(args: argparse.Namespace, tema: Tema) -> Pieza:
     ax = fig.add_subplot(filas, 1, 1)
     y = mod if args.lineal else (-db if args.atenuacion else db)
     ax.plot(w, y, color=tema.acento)
+    rectas = (args.asintotas or args.pendientes) and not args.z and not args.lineal
+    if rectas:
+        b, a = coeficientes(args.num), coeficientes(args.den)
+        signo = -1 if args.atenuacion else 1
+        ax.plot(w, signo * asintotas_de(b, a, w), color=tema.tenue, lw=1.3, ls="--")
     if not args.z:
         ax.set_xscale("log")
     if args.z:
@@ -167,6 +172,13 @@ def bode(args: argparse.Namespace, tema: Tema) -> Pieza:
             ax.set_ylim(min(-1, y.min() - 3), max(piso, 10))
         else:
             ax.set_ylim(max(piso, y.max() - 80), y.max() + 5)
+    if getattr(args, "y", None):
+        ax.set_ylim(*(float(v) for v in args.y.split(":")))
+    if rectas and args.pendientes:
+        raices = [abs(r) for c in (b, a) if len(np.trim_zeros(c, "f")) > 1
+                  for r in np.roots(np.trim_zeros(c, "f")) if abs(r) > 1e-9]
+        quiebres = np.unique(np.round([w[0], *[q for q in raices if w[0] < q < w[-1]], w[-1]], 9))
+        _rotulos_pendiente(ax, quiebres, signo * asintotas_de(b, a, quiebres), tema)
     ax.grid(True, which="both")
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
@@ -181,6 +193,7 @@ def bode(args: argparse.Namespace, tema: Tema) -> Pieza:
                         color=tema.aviso, fontsize=11)
     if args.plantilla:
         _plantilla(ax, args.plantilla, tema, atenuacion=args.atenuacion)
+    cotas(ax, args.cota, tema)
     if args.fase:
         ax2 = fig.add_subplot(2, 1, 2, sharex=ax)
         ax2.plot(w, np.degrees(np.unwrap(np.angle(h))), color=tema.vivo)
@@ -254,5 +267,172 @@ def curva(args: argparse.Namespace, tema: Tema) -> Pieza:
     ax.set_xlabel(f"${args.xlabel}$")
     if len(args.expr) > 1:
         ax.legend(labelcolor=tema.suave)
+    cotas(ax, args.cota, tema)
+    fig.tight_layout()
+    return figura_svg(fig)
+
+
+# ---------- annotations shared by every plot ----------
+
+def _cota(texto: str) -> tuple[float, float, str, tuple[float, float] | None]:
+    """'0.1,-40:−40' -> (0.1, -40, '−40', None); '1,0:−6@40,-30' sets the text offset in points."""
+    donde, _, resto = texto.partition(":")
+    etiqueta, _, ofs = resto.partition("@")
+    x, y = (float(v.replace(" ", "")) for v in donde.split(","))
+    off = tuple(float(v) for v in ofs.split(",")) if ofs else None
+    return x, y, etiqueta.replace("-", "−") if re.fullmatch(r"-?[\d.,]+", etiqueta) else etiqueta, off
+
+
+def cotas(ax, lista: list[str] | None, tema: Tema) -> None:
+    """Arrows pointing at (x, y) with a label, like the marks a printed exam puts on a plot.
+    The label goes up-left of the point unless an offset is given."""
+    for c in lista or []:
+        x, y, et, off = _cota(c)
+        ax.annotate(et, (x, y), xytext=off or (-55, 22), textcoords="offset points", fontsize=15,
+                    color=tema.tinta, ha="center", va="center",
+                    arrowprops=dict(arrowstyle="-|>", color=tema.tinta, lw=1.3, shrinkA=4, shrinkB=1,
+                                    mutation_scale=13))
+
+
+def _pendiente(dy_dec: float) -> str:
+    n = round(dy_dec)
+    return ("+" if n > 0 else "−" if n < 0 else "") + f"{abs(n)} dB/déc"
+
+
+def _rotulos_pendiente(ax, xs: np.ndarray, ys: np.ndarray, tema: Tema) -> None:
+    """Writes each segment's slope at its middle, on the outer side of the line."""
+    for (x0, y0), (x1, y1) in zip(zip(xs, ys), zip(xs[1:], ys[1:])):
+        dec = np.log10(x1) - np.log10(x0)
+        if dec <= 0:
+            continue
+        xm, ym = 10 ** ((np.log10(x0) + np.log10(x1)) / 2), (y0 + y1) / 2
+        # offset along the segment's normal (in screen space), on its upper side
+        (ax0, ay0), (ax1, ay1) = ax.transData.transform([(x0, y0), (x1, y1)])
+        nx, ny = -(ay1 - ay0), ax1 - ax0
+        if ny < 0:
+            nx, ny = -nx, -ny
+        largo = np.hypot(nx, ny) or 1
+        off = (30 * nx / largo, 20 * ny / largo)
+        ax.annotate(_pendiente((y1 - y0) / dec), (xm, ym), xytext=off, textcoords="offset points",
+                    ha="center", va="center", fontsize=12, color=tema.vivo,
+                    bbox=dict(boxstyle="round,pad=0.25", fc=tema.fondo, ec=tema.vivo, lw=0.8))
+
+
+# ---------- magnitude drawn from its break points (as an exam prints it) ----------
+
+def leer_quiebres(texto: str) -> tuple[np.ndarray, np.ndarray]:
+    """'0.01:-80 1:0 100:-40' -> (x, dB). x must grow."""
+    pares = [p.split(":") for p in re.split(r"[\s;]+", texto.strip()) if p]
+    xs = np.array([float(a.replace(",", ".")) for a, _ in pares])
+    ys = np.array([float(b.replace(",", ".")) for _, b in pares])
+    if len(xs) < 2 or np.any(np.diff(xs) <= 0) or np.any(xs <= 0):
+        raise ValueError("--puntos: al menos dos, con ω > 0 y creciente: '0.01:-80 1:0 100:-40'")
+    return xs, ys
+
+
+def asintotas(args: argparse.Namespace, tema: Tema) -> Pieza:
+    """A magnitude plot from its break points, without H(s): to draw an exam's statement, or to
+    teach reading slopes. --suave rounds the corners like a real response."""
+    xs, ys = leer_quiebres(args.puntos)
+    lx = np.log10(xs)
+    t = np.linspace(lx[0], lx[-1], 1500)
+    y = np.interp(t, lx, ys)
+    if args.suave:  # gaussian blur in log ω; the ends continue their own slope
+        paso = t[1] - t[0]
+        m = int(3 * args.suave / paso)
+        k = np.arange(-m, m + 1)
+        g = np.exp(-0.5 * (k * paso / args.suave) ** 2)
+        g /= g.sum()
+        izq = t[0] - paso * np.arange(m, 0, -1)
+        der = t[-1] + paso * np.arange(1, m + 1)
+        p0 = (ys[1] - ys[0]) / (lx[1] - lx[0])
+        p1 = (ys[-1] - ys[-2]) / (lx[-1] - lx[-2])
+        y = np.convolve(np.concatenate([ys[0] + p0 * (izq - lx[0]), y, ys[-1] + p1 * (der - lx[-1])]),
+                        g, mode="valid")
+        # like a real response, a rounded peak sits a few dB under its corner
+    fig = _fig(tema, 3.6)
+    ax = fig.add_subplot(111)
+    ax.plot(10 ** t, y, color=tema.acento)
+    if args.rectas:
+        ax.plot(xs, ys, color=tema.tenue, lw=1.2, ls="--")
+    ax.set_xscale("log")
+    ax.set_xlim(xs[0], xs[-1])
+    lo, hi = (float(v) for v in args.y.split(":")) if args.y else (ys.min() - 5, ys.max() + 5)
+    ax.set_ylim(lo, hi)
+    ax.grid(True, which="both")
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    ax.set_xlabel(args.xlabel or r"$\omega$ [rad/s]")
+    ax.set_ylabel(args.ylabel or r"$|T|$ [dB]")
+    if args.pendientes:
+        _rotulos_pendiente(ax, xs, ys, tema)
+    cotas(ax, args.cota, tema)
+    fig.tight_layout()
+    return figura_svg(fig)
+
+
+def asintotas_de(b: np.ndarray, a: np.ndarray, w: np.ndarray) -> np.ndarray:
+    """Straight-line Bode of b(s)/a(s): each root r acts as |r| below ω = |r| and as ω above it
+    (a root at 0 is ω everywhere); complex pairs count twice at their modulus."""
+    def lado(c: np.ndarray) -> np.ndarray:
+        c = np.trim_zeros(c, "f")
+        k = abs(c[0])
+        out = np.full_like(w, k, dtype=float)
+        for r in (np.roots(c) if len(c) > 1 else []):
+            m = abs(r)
+            out *= w if m < 1e-9 else np.where(w < m, m, w)
+        return out
+    return 20 * np.log10(lado(b) / lado(a))
+
+
+# ---------- impulse response h[n] ----------
+
+def impulso(b: np.ndarray, a: np.ndarray, n: int) -> np.ndarray:
+    """h[n] of b(z⁻¹)/a(z⁻¹) by running the difference equation."""
+    b, a = b / a[0], a / a[0]
+    x = np.zeros(n)
+    x[0] = 1
+    y = np.zeros(n)
+    for i in range(n):
+        acc = sum(b[k] * x[i - k] for k in range(len(b)) if i - k >= 0)
+        acc -= sum(a[k] * y[i - k] for k in range(1, len(a)) if i - k >= 0)
+        y[i] = acc
+    return y
+
+
+def muestras(args: argparse.Namespace, tema: Tema) -> Pieza:
+    """Stem plot of a sequence: given directly (--h) or as the impulse response of b/a."""
+    if args.h:
+        h = coeficientes(args.h)
+    else:
+        if not args.b:
+            raise ValueError("muestras: --h '1 2 1' o --b (y --a) del filtro")
+        b = coeficientes(args.b)
+        a = coeficientes(args.a) if args.a else np.array([1.0])
+        h = impulso(b, a, args.n or (len(b) + (12 if args.a else 2)))
+    n0 = args.desde or 0
+    n = np.arange(n0, n0 + len(h))
+    fig = _fig(tema, 3.0)
+    ax = fig.add_subplot(111)
+    ml, sl, bl = ax.stem(n, h, basefmt=" ")
+    plt.setp(sl, color=tema.acento, lw=1.8)
+    plt.setp(ml, color=tema.acento, ms=7, mfc=tema.fondo, mew=2)
+    ax.axhline(0, color=tema.tenue, lw=1)
+    if args.centro is not None:
+        ax.axvline(args.centro, color=tema.aviso, lw=1.2, ls="--")
+    if args.valores:
+        for xi, yi in zip(n, h):
+            if abs(yi) > 1e-12:
+                ax.annotate(f"{yi:.3g}".replace(".", ",").replace("-", "−"), (xi, yi),
+                            xytext=(0, 8 if yi >= 0 else -16), textcoords="offset points",
+                            ha="center", fontsize=11, color=tema.suave)
+    ax.set_xticks(n if len(n) <= 24 else n[:: max(1, len(n) // 12)])
+    m = max(abs(h).max(), 1e-9)
+    ax.set_ylim(min(h.min(), 0) - 0.2 * m, max(h.max(), 0) + 0.25 * m)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    ax.grid(True, axis="y")
+    ax.set_xlabel(r"$n$")
+    ax.set_ylabel(f"${args.nombre}[n]$")
     fig.tight_layout()
     return figura_svg(fig)
