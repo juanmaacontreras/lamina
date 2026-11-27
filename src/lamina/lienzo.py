@@ -111,6 +111,8 @@ def _partir(s: str, ancho: int) -> list[str]:
 def texto(s: str, tema: Tema, tam: float = TAM_TEXTO, color: str | None = None,
           negrita: bool = False, ancho: int = ANCHO_TEXTO) -> Pieza:
     """Text with inline $math$, wrapped; **bold** at the start of the text is supported."""
+    if not s.strip():  # an empty table cell: just its height
+        return _envolver([], tam * 0.5, tam * 1.25)
     lineas: list[str] = []
     for parrafo in s.split("\n"):
         lineas.extend(_partir(parrafo, ancho))
@@ -120,7 +122,18 @@ def texto(s: str, tema: Tema, tam: float = TAM_TEXTO, color: str | None = None,
     fuente = NEGRITA if negrita and "$" not in cuerpo else None
     t = zm.Text(_colores(cuerpo, tema), textfont=fuente,
                 mathfont=MATE, size=tam, color=color or tema.tinta, linespacing=1.25)
-    return desde_svg(t.svg())
+    return _holgura(desde_svg(t.svg()), tam * 0.5)
+
+
+def _holgura(p: Pieza, extra: float) -> Pieza:
+    """ziamath measures a line a little short and its last glyph gets clipped: widen the box."""
+    tag = _RAIZ.search(p.svg).group(0)
+    vb = re.search(r'viewBox="([^"]+)"', tag)
+    x, y, w, h = (float(v) for v in vb.group(1).replace(",", " ").split())
+    escala = p.ancho / w if w else 1.0
+    nuevo = tag.replace(vb.group(0), f'viewBox="{x} {y} {w + extra / escala} {h}"')
+    nuevo = re.sub(r'\swidth="[^"]*"', f' width="{p.ancho + extra:.2f}"', nuevo, count=1)
+    return Pieza(p.svg.replace(tag, nuevo, 1), p.ancho + extra, p.alto, p.sangria)
 
 
 def marca(ok: bool, tema: Tema, tam: float = 22) -> Pieza:

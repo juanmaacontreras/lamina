@@ -211,7 +211,11 @@ def dibujar_hoja(fuente: str, claro: bool) -> tuple[str, list[tuple[str, str]]]:
 
     def dibujar(linea: str) -> Pieza:
         argv = hoja.separar_dibujo(linea)[0]
-        p = _dibujar(_subparser_args(argv, claro))[0]
+        a = _subparser_args(argv, claro)
+        p = _dibujar(a)[0]
+        if getattr(a, "titulo", None):  # a drawing's own title stays with it inside a sheet
+            from .lienzo import columna, texto
+            p = columna([texto(a.titulo, tema, color=tema.tenue, ancho=40), p], gap=6)
         sueltos.append((shlex.join(argv + (["--claro"] if claro else [])), tarjeta([p], tema)))
         return p
 
