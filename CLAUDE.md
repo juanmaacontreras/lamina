@@ -12,7 +12,7 @@ anything by itself (Claude sends the PNG), touch notes other than the one given 
 - Usage reference: `README.md`. Note format: `docs/contrato.md`; change it there and in
   `contrato/` first, then the cerebro-app test that reads the same file.
 - Pure Python on purpose (runs in cloud sessions). Never add a dependency on TeX or system libs.
-- Colors only from `src/lamina/estilo.py` (copied from Atril's `tokens.css`); never inline a hex.
+- Colors only from `src/lamina/estilo.py` (the ones of `~/projects/estilo`, the look of all his apps); never inline a hex.
 - Color never carries information alone: poles ✕ vs zeros ○, marks ✔ vs ✘, dashed vs solid.
 - Look at every visual change as a PNG, dark and light, before committing. `uv run pytest`
   before every commit.

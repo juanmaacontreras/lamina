@@ -1,8 +1,7 @@
 """The ecosystem's shared look: Nord tokens and the bundled fonts.
 
-Tokens copied once from ebook-reader/client/src/styles/tokens.css (Atril; same family as
-Bitácora and cerebro-app). Dark = Polar Night, light = Snow Storm. If the shared tokens change,
-change them there first and copy them here.
+The colours are the ones of ~/projects/estilo (`tokens.toml`), the look of all his apps: if one
+changes there, change it here. Dark = Polar Night, light = Snow Storm.
 """
 
 from __future__ import annotations
