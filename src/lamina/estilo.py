@@ -1,7 +1,6 @@
-"""The ecosystem's shared look: Nord tokens and the bundled fonts.
+"""The ecosystem's shared look: its colours and the bundled fonts.
 
-The colours are the ones of ~/projects/estilo (`tokens.toml`), the look of all his apps: if one
-changes there, change it here. Dark = Polar Night, light = Snow Storm.
+The colours are the ones of ~/projects/estilo, the look of all his apps: `estilo sync` writes them here.
 """
 
 from __future__ import annotations
@@ -31,11 +30,11 @@ class Tema:
 
 
 TEMAS = {
-    "oscuro": Tema(fondo="#2E3440", caja="#3B4252", linea="#434C5E", tinta="#ECEFF4",
-                   suave="#D8DEE9", tenue="#9AA4B6", acento="#81A1C1", vivo="#88C0D0",
+    "oscuro": Tema(fondo="#19191B", caja="#27272A", linea="#2F3133", tinta="#F0F1F3",
+                   suave="#DADBDD", tenue="#9D9EA0", acento="#BDBEC0", vivo="#88C0D0",
                    mal="#BF616A", bien="#A3BE8C", aviso="#EBCB8B"),
-    "claro": Tema(fondo="#FAFBFC", caja="#E5E9F0", linea="#D8DEE9", tinta="#2E3440",
-                  suave="#4C566A", tenue="#7A869B", acento="#5E81AC", vivo="#3F86B0",
+    "claro": Tema(fondo="#F9FAFC", caja="#E6E7E9", linea="#DADBDD", tinta="#19191B",
+                  suave="#3E3E40", tenue="#7C7D7F", acento="#4C4D4F", vivo="#3F86B0",
                   mal="#BF616A", bien="#5F8A4E", aviso="#C2784F"),
 }
 

@@ -55,7 +55,7 @@ def test_cada_tipo_dibuja(nombre, claro, capsys):
     # self-contained: no fonts, no images, no links to files or the web
     assert "<image" not in texto and "@font-face" not in texto and "<text" not in texto
     assert not re.search(r'href="(?!#)', texto)
-    fondo = "#FAFBFC" if claro else "#2E3440"
+    fondo = "#F9FAFC" if claro else "#19191B"
     assert fondo in texto
 
 
