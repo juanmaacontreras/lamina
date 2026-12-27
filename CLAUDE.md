@@ -1,7 +1,7 @@
 # Lámina
 
 Turns a short description into a study drawing (PNG for the chat, SVG for the vault) in the
-ecosystem's Nord look. Part of the ecosystem: https://claude.ai/artifact/PHQmVerxfbkkCipzxGaF2d
+ecosystem's look. Part of the ecosystem: https://claude.ai/artifact/PHQmVerxfbkkCipzxGaF2d
 
 **Does:** formulas with ✔/✘ and boxes, pole-zero maps, Bode with templates, ladders, block
 diagrams, y = f(x), whole sheets (`hoja`), and appends them to a pizarrón note.

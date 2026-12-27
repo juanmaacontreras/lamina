@@ -3,7 +3,7 @@
 Drawings for the study chat. One command, one image: formulas with ✔/✘ and correction boxes,
 pole-zero maps (s and z planes), frequency response with templates, ladder networks, digital
 filter block diagrams, and y = f(x). Each command writes a PNG (to send into the chat) and an
-SVG (for the vault), in the ecosystem's Nord look, dark by default.
+SVG (for the vault), in the ecosystem's look, dark by default.
 
 Pure Python (ziamath, matplotlib, schemdraw, resvg): no TeX and nothing from the PC, so it runs
 the same in a cloud session as on the PC. Repeated drawings come from the cache

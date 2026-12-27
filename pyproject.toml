@@ -1,7 +1,7 @@
 [project]
 name = "lamina"
 version = "0.1.0"
-description = "Dibujos para el chat de estudio: fórmulas, polos y ceros, Bode, circuitos y bloques, con el diseño Nord del ecosistema"
+description = "Dibujos para el chat de estudio: fórmulas, polos y ceros, Bode, circuitos y bloques, con el diseño del ecosistema"
 readme = "README.md"
 authors = [{ name = "Juanma" }]
 requires-python = ">=3.12"
