@@ -30,8 +30,8 @@ class Tema:
 
 
 TEMAS = {
-    "oscuro": Tema(fondo="#19191B", caja="#27272A", linea="#2F3133", tinta="#F0F1F3",
-                   suave="#DADBDD", tenue="#9D9EA0", acento="#BDBEC0", vivo="#88C0D0",
+    "oscuro": Tema(fondo="#19191B", caja="#27272A", linea="#2F3133", tinta="#CDCED0",
+                   suave="#C4C5C7", tenue="#9D9EA0", acento="#BDBEC0", vivo="#88C0D0",
                    mal="#BF616A", bien="#A3BE8C", aviso="#EBCB8B"),
     "claro": Tema(fondo="#F9FAFC", caja="#E6E7E9", linea="#DADBDD", tinta="#19191B",
                   suave="#3E3E40", tenue="#7C7D7F", acento="#4C4D4F", vivo="#3F86B0",
